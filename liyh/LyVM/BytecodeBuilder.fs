@@ -211,7 +211,7 @@ type public ByteCodeBuilder() =
         instructions.Add(Instr(OpCode.Mov, dst, src, 0, 0))
 
     member public this.Call (label: int, args: Reg list, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
 
         // The VM needs the arguments to be continious, so we detect if the given registers
         // are already continious not the emit useless `mov` instructions.
@@ -241,7 +241,7 @@ type public ByteCodeBuilder() =
             instructions.Add(Instr(OpCode.Tailcall, label, blockIdx, count, 0))
 
     member public this.Apply (Reg fnReg, args: Reg list, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
 
         // The VM needs the arguments to be continious, so we detect if the given registers
         // are already continious not the emit useless `mov` instructions.
@@ -258,46 +258,46 @@ type public ByteCodeBuilder() =
             this.CompactStack(blockStart, count, dst)
 
     member public this.LoadInt (value: int, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
 
         instructions.Add(Instr(OpCode.LoadInt, dst.Index, value, 0, 0))
         dst
 
     member public this.LoadChar (c: char, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
 
         instructions.Add(Instr(OpCode.LoadChar, dst.Index, int c, 0, 0))
         dst
 
     member public this.LoadFloat (value: float, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
         let bits = BitConverter.DoubleToInt64Bits value
 
         instructions.Add(Instr(OpCode.LoadFloat, dst.Index, int bits, int (bits >>> 32), 0))
         dst
 
     member public this.LoadString (s: string, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
         let strId = InternTable.StringTable.Intern s
 
         instructions.Add(Instr(OpCode.LoadString, dst.Index, strId, 0, 0))
         dst
 
     member public this.LoadAtom (name: string, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
         let atomId = InternTable.AtomTable.Intern name
 
         instructions.Add(Instr(OpCode.LoadAtom, dst.Index, atomId, 0, 0))
         dst
 
     member public this.LoadBool (value: bool, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
 
         instructions.Add(Instr(OpCode.LoadBool, dst.Index, (if value then 1 else 0), 0, 0))
         dst
 
     member public this.Cast (src: Reg, targetType: int, srcType: int, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
 
         instructions.Add(Instr(OpCode.Cast, dst.Index, src.Index, targetType, srcType))
         dst
@@ -305,20 +305,20 @@ type public ByteCodeBuilder() =
     /// Used when the end of a computation require a register but no value. This method allows to avoid
     /// allocating the symbol unit for nothing.
     member public this.Unit (?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
         let atomId = InternTable.AtomTable.Intern "unit" // A free (unallocated) `unit` would be required at the VM level...
 
         instructions.Add(Instr(OpCode.LoadAtom, dst.Index, atomId, 0, 0))
         dst
 
     member private this.BinOp (opcode: OpCode, Reg left, Reg right, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
 
         instructions.Add(Instr(opcode, dst.Index, left, right, 0))
         dst
 
     member private this.UnOp (opcode: OpCode, Reg src, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
 
         instructions.Add(Instr(opcode, dst.Index, src, 0, 0))
         dst
@@ -342,7 +342,7 @@ type public ByteCodeBuilder() =
         this.BinOp(OpCode.StrCat, l, r, ?target = target)
 
     member public this.MkRecord (fields: Reg list, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
         let (blockStart, count) = this.PrepareBlock fields
         let (Reg blockIdx) = blockStart
 
@@ -350,7 +350,7 @@ type public ByteCodeBuilder() =
         this.CompactStack(blockStart, count, dst)
 
     member public this.ExtendRecord (Reg baseReg, newFields: Reg list, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
         let (blockStart, count) = this.PrepareBlock newFields
         let (Reg blockIdx) = blockStart
 
@@ -358,14 +358,14 @@ type public ByteCodeBuilder() =
         this.CompactStack(blockStart, count, dst)
 
     member public this.GetField (Reg record, fieldName: string, failLabel: int, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
 
         let fieldId = InternTable.AtomTable.Intern fieldName
         instructions.Add(Instr(OpCode.GetField, dst.Index, record, fieldId, failLabel))
         dst
 
     member public this.AllocData (tagName: string, children: Reg list, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
         let (blockStart, count) = this.PrepareBlock children
         let (Reg blockIdx) = blockStart
         let tagId = InternTable.AtomTable.Intern tagName
@@ -377,7 +377,7 @@ type public ByteCodeBuilder() =
         instructions.Add(Instr(OpCode.Subst, dst.Index, src.Index, toRep.Index, value.Index))
 
     member public this.Closure (label: int, captures: Reg list, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
         let (blockStart, count) = this.PrepareBlock captures
         let (Reg blockIdx) = blockStart
 
@@ -385,7 +385,7 @@ type public ByteCodeBuilder() =
         this.CompactStack(blockStart, count, dst)
 
     member public this.CallClosure (Reg closure, args: Reg list, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
         let (blockStart, count) = this.PrepareBlock args
         let (Reg blockIdx) = blockStart
 
@@ -393,7 +393,7 @@ type public ByteCodeBuilder() =
         this.CompactStack(blockStart, count, dst)
 
     member public this.GetUpvalue (index: int, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
 
         instructions.Add(Instr(OpCode.GetUpvalue, dst.Index, index, 0, 0))
         dst
@@ -412,32 +412,32 @@ type public ByteCodeBuilder() =
 
     member public this.Delay (label: int, captures: Reg list, ?target: Reg) =
         let (blockStart, count) = this.PrepareBlock captures
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
         let (Reg blockIdx) = blockStart
 
         instructions.Add(Instr(OpCode.Delay, dst.Index, label, count, blockIdx))
         this.CompactStack(blockStart, count, dst)
 
     member public this.Force (Reg thunkReg, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
 
         instructions.Add(Instr(OpCode.Force, dst.Index, thunkReg, 0, 0))
         dst
 
     member public this.Deconstruct (Reg term, childIndex: int, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
 
         instructions.Add(Instr(OpCode.Deconstruct, dst.Index, term, childIndex, 0))
         dst
 
     member public this.DeconstructDyn (Reg term, Reg childIndexReg, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
 
         instructions.Add(Instr(OpCode.DeconstructDyn, dst.Index, term, childIndexReg, 0))
         dst
 
     member public this.Arity (Reg term, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
 
         instructions.Add(Instr(OpCode.Arity, dst.Index, term, 0, 0))
         dst
@@ -486,13 +486,13 @@ type public ByteCodeBuilder() =
         this.LoadInt(-1) // dummy
 
     member public this.PPShow (Reg src, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
 
         instructions.Add(Instr(OpCode.PPShow, dst.Index, src, 0, 0))
         dst
 
     member public this.CallFFI (ffiIndex: int, args: Reg list, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
         let (blockStart, count) = this.PrepareBlock args
         let (Reg blockIdx) = blockStart
 
@@ -500,12 +500,12 @@ type public ByteCodeBuilder() =
         this.CompactStack(blockStart, count, dst)
 
     member public this.BufferAlloc (sizeReg: Reg, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
         instructions.Add(Instr(OpCode.BufferAlloc, dst.Index, sizeReg.Index, 0, 0))
         dst
 
     member public this.BufferGet (bufReg: Reg, indexReg: Reg, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
         instructions.Add(Instr(OpCode.BufferGet, dst.Index, bufReg.Index, indexReg.Index, 0))
         dst
 
@@ -516,17 +516,17 @@ type public ByteCodeBuilder() =
         instructions.Add(Instr(OpCode.BufferRealloc, bufReg.Index, newSizeReg.Index, 0, 0))
 
     member public this.BufferLength (bufReg: Reg, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
         instructions.Add(Instr(OpCode.BufferLength, dst.Index, bufReg.Index, 0, 0))
         dst
 
     member public this.BufferToString (bufReg: Reg, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
         instructions.Add(Instr(OpCode.BufferToString, dst.Index, bufReg.Index, 0, 0))
         dst
 
     member public this.StringToBuffer (bufReg: Reg, ?target: Reg) =
-        let dst = defaultArg target (this.Alloc())
+        let dst = Option.defaultWith this.Alloc target
         instructions.Add(Instr(OpCode.StringToBuffer, dst.Index, bufReg.Index, 0, 0))
         dst
 
