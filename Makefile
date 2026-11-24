@@ -6,7 +6,7 @@ BINDIR = $(PREFIX)/bin
 LIBDIR = $(PREFIX)/lib
 PROJECT_DIR = liyh
 BINARY_NAME = liyh
-CLIB_SOURCE = $(PROJECT_DIR)/C/rcl.c
+CLIB_SOURCES = $(wildcard $(PROJECT_DIR)/C/rcl_*.c)
 
 # --- OS & Architecture Detection ---
 UNAME_S := $(shell uname -s)
@@ -48,7 +48,7 @@ all: build
 
 build-clib:
 	@echo "Building C library ($(CLIB_NAME))..."
-	@$(CC) $(SHARED_FLAG) -o $(PROJECT_DIR)/$(CLIB_NAME) $(CLIB_SOURCE) -lffi -lm -fPIC -O3 $(EXTRA_CFLAGS) $(EXTRA_LDFLAGS)
+	@$(CC) $(SHARED_FLAG) -o $(PROJECT_DIR)/$(CLIB_NAME) $(CLIB_SOURCES) -lffi -lm -fPIC -O3 $(EXTRA_CFLAGS) $(EXTRA_LDFLAGS)
 
 build: build-clib
 	@echo "Building .NET project for $(RID) (ReadyToRun)..."

@@ -1100,14 +1100,39 @@ module public AOT =
 
         // --- Final Assembly and Compilation --- //
 
-        let embed = readEmbeddedResource "liyh.C.rcl.c"
-        let result =
-            embed
-                .Replace("<ENTRY-POINT>", string cp.EntryPointLabel)
-                .Replace("<FILL-PROGRAM>", sb.ToString())
+        let tempDir = Path.Combine(Path.GetTempPath(), "liyh_" + Guid.NewGuid().ToString("N"))
+        Directory.CreateDirectory(tempDir) |> ignore
 
-        let tempCFile = Path.GetTempFileName() + ".c"
-        File.WriteAllText(tempCFile, result)
+        let assembly = Assembly.GetExecutingAssembly()
+        let prefix = "liyh.C."
+
+        let cSources =
+            assembly.GetManifestResourceNames()
+            |> Array.filter (fun name -> name.StartsWith(prefix))
+            |> Array.map (fun name ->
+                let filename = name.Substring(prefix.Length)
+                let destPath = Path.Combine(tempDir, filename)
+
+                if filename = "rcl.c" then
+                    let embed = readEmbeddedResource name
+                    let result =
+                        embed
+                            .Replace("<ENTRY-POINT>", string cp.EntryPointLabel)
+                            .Replace("<FILL-PROGRAM>", sb.ToString())
+                    File.WriteAllText(destPath, result)
+                else
+                    use stream = assembly.GetManifestResourceStream(name)
+                    use fileStream = File.Create(destPath)
+                    stream.CopyTo(fileStream)
+
+                destPath
+            )
+            |> Array.filter (fun path -> path.EndsWith(".c"))
+
+        let cFilesArgs =
+            cSources
+            |> Array.map (fun p -> sprintf "\"%s\"" p)
+            |> String.concat " "
 
         let baseDir = AppDomain.CurrentDomain.BaseDirectory
         let configPath = Path.Combine(baseDir, ".compiler_config")
@@ -1140,7 +1165,7 @@ module public AOT =
               ffiFlags                                          // Link libffi
               "-DEMBEDDED"                                      // Define EMBEDDED macro for standalone executable compilation
 
-              if not optimize then "-g"                         // Activate debug information if not not optimize
+              if not optimize then "-g"                         // Activate debug information if not optimize
               if not optimize
                  && not isWin then "-fsanitize=address"         // Activate asan if not optimize
 
@@ -1152,11 +1177,15 @@ module public AOT =
             |> String.concat " "
 
         let compileArgs =
-            sprintf "-o \"%s\" \"%s\" %s" outputFile tempCFile flags
+            sprintf "-o \"%s\" %s -I\"%s\" %s" outputFile cFilesArgs tempDir flags
+
+        let cleanupTemp () =
+            if Directory.Exists(tempDir) then
+                try Directory.Delete(tempDir, true) with _ -> ()
 
         match tryFindExecutable ccPath with
         | None ->
-            if File.Exists(tempCFile) then File.Delete(tempCFile)
+            cleanupTemp ()
             
             let report =
                 { ErrorType = Package
@@ -1206,6 +1235,6 @@ module public AOT =
                 errQ.AddError(report)
                 errQ.ReportAll Console.Out true
 
-            File.Delete(tempCFile)
+            cleanupTemp ()
             compilationSucceeded
 

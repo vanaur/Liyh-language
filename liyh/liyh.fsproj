@@ -75,7 +75,8 @@
   <ItemGroup>
     <EmbeddedResource Include="VERSION" />
 
-    <EmbeddedResource Include="C/rcl.c" />
+    <EmbeddedResource Include="C/*.c" />
+    <EmbeddedResource Include="C/*.h" />
 
     <EmbeddedResource Include="InitProjectRessources/Apache" />
     <EmbeddedResource Include="InitProjectRessources/GPL" />
