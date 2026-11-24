@@ -91,16 +91,17 @@ if (!(Test-Path $DotnetExe)) {
 
 Write-Host "`n[2/6] Compiling native C library (librcl.dll)..." -ForegroundColor Cyan
 
-$CSources   = Get-ChildItem -Path (Join-Path $InstallDir "liyh\C\rcl_*.c") | ForEach-Object { $_.FullName }
+$CSourceDir = Join-Path $InstallDir "liyh\C"
+$CSources   = @(Get-ChildItem -Path (Join-Path $CSourceDir "rcl_*.c") -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
 $CLibOutput = Join-Path $InstallDir "librcl.dll"
 
-if (!(Test-Path $CSourceFile)) {
-    throw "C source file not found: $CSourceFile"
+if ($CSources.Count -eq 0) {
+    throw "No C source files found matching 'rcl_*.c' in: $CSourceDir"
 }
 
-& $GccExe -shared -o $CLibOutput $CSources -I"$FfiIncludeDir" -L"$FfiLibDir" -lffi -O3
+& $GccExe -shared -o $CLibOutput @CSources "-I$FfiIncludeDir" "-L$FfiLibDir" -lffi -O3
 if ($LASTEXITCODE -ne 0 -or !(Test-Path $CLibOutput)) {
-    throw "Failed to compile librcl.dll with GCC."
+    throw "Failed to compile librcl.dll with GCC (Exit code: $LASTEXITCODE)."
 }
 
 # --- .NET APPLICATION PUBLICATION ---
