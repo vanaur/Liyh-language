@@ -1253,9 +1253,9 @@ int run_vm(vm_t *vm_ptr, const int entry, term_t program_args)
             const int base_arity = base_header->arity;
             const int base_pair_count = base_arity / 2;
             const int ext_pair_count = ext_count / 2;
-            const int total_pairs = base_pair_count + ext_pair_count;
+            const int max_pairs = base_pair_count + ext_pair_count;
 
-            record_field_t pairs[total_pairs > 0 ? total_pairs : 1];
+            record_field_t pairs[max_pairs > 0 ? max_pairs : 1];
 
             for (int i = 0; i < base_pair_count; i++)
             {
@@ -1263,7 +1263,9 @@ int run_vm(vm_t *vm_ptr, const int entry, term_t program_args)
                 pairs[i].value = base_header->children[i * 2 + 1];
             }
 
+            int final_pair_count = base_pair_count;
             bool error = false;
+
             for (int i = 0; i < ext_pair_count; i++)
             {
                 const term_t key_term = resolve_indirection(regs[ext_start + (i * 2)]);
@@ -1278,13 +1280,30 @@ int run_vm(vm_t *vm_ptr, const int entry, term_t program_args)
                     break;
                 }
 
-                pairs[base_pair_count + i].key = AS_HEADER(key_term)->id;
-                pairs[base_pair_count + i].value = val_term;
+                const sym_id_t key_id = AS_HEADER(key_term)->id;
+
+                bool key_found = false;
+                for (int j = 0; j < final_pair_count; j++)
+                {
+                    if (pairs[j].key == key_id)
+                    {
+                        pairs[j].value = val_term;
+                        key_found = true;
+                        break;
+                    }
+                }
+
+                if (!key_found)
+                {
+                    pairs[final_pair_count].key = key_id;
+                    pairs[final_pair_count].value = val_term;
+                    final_pair_count++;
+                }
             }
 
             if (!error)
             {
-                const term_t value = make_record_from_pairs(vm_ptr, pairs, total_pairs);
+                const term_t value = make_record_from_pairs(vm_ptr, pairs, final_pair_count);
                 arc_assign_reg(vm_ptr, regs, dst_reg, value);
             }
             break;
