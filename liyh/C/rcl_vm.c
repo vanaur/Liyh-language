@@ -106,7 +106,16 @@ void vm_do_call(
 
     int needed = arg_count + STACK_FRAME_PADDING;
     if (unlikely((size_t)vm->sp + needed >= vm->stack_capacity))
+    {
+        ptrdiff_t args_offset = -1;
+        if (args != NULL && args >= vm->stack && args < vm->stack + vm->stack_capacity)
+            args_offset = args - vm->stack;
+        
         grow_stack(vm, needed);
+
+        if (args_offset >= 0)
+            args = vm->stack + args_offset;
+    }
 
     vm->frames[vm->fp++] = (frame_t){
         .ret_pc = vm->pc,
